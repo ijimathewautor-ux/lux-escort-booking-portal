@@ -1,0 +1,7 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireManager } from "@/lib/server";
+export async function GET() { const auth = await requireManager(); if (auth.response) return auth.response; return NextResponse.json({ codes: await prisma.bookingCode.findMany({ orderBy: { createdAt: "desc" } }) }); }
+export async function POST(request: Request) { const auth = await requireManager(); if (auth.response) return auth.response; const parsed = z.object({ code: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: "Code must be 2–64 letters, numbers, dashes or underscores." }, { status: 400 }); try { const code = await prisma.bookingCode.create({ data: { code: parsed.data.code.toUpperCase() } }); return NextResponse.json({ code }, { status: 201 }); } catch { return NextResponse.json({ error: "That booking code already exists." }, { status: 409 }); } }
+export async function PATCH(request: Request) { const auth = await requireManager(); if (auth.response) return auth.response; const parsed = z.object({ id: z.string(), active: z.boolean() }).safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: "Invalid booking code update." }, { status: 400 }); const code = await prisma.bookingCode.update({ where: { id: parsed.data.id }, data: { active: parsed.data.active } }); return NextResponse.json({ code }); }
